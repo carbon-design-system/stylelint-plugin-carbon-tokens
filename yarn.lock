@@ -27,14 +27,6 @@
   dependencies:
     "@ibm/telemetry-js" "^1.5.0"
 
-"@carbon/grid@^11.66.0":
-  version "11.66.0"
-  resolved "https://registry.yarnpkg.com/@carbon/grid/-/grid-11.66.0.tgz#dc5b972ef1d6cd56c84776bf59e4adbc992720c7"
-  integrity sha512-yeNsn3dnxn8cVWsT7Vfj6bgbfMUzM7+ZRCtxYq+fMnTw3LeiFBUz6eVEh7LMhUoGf+zyz/njHn1NXKtdhGGglw==
-  dependencies:
-    "@carbon/layout" "^11.63.0"
-    "@ibm/telemetry-js" "^1.5.0"
-
 "@carbon/grid@^11.67.0":
   version "11.67.0"
   resolved "https://registry.yarnpkg.com/@carbon/grid/-/grid-11.67.0.tgz#eafc5644cc5f6df2fcb4911ea9c1da21b0194f19"
@@ -43,7 +35,7 @@
     "@carbon/layout" "^11.64.0"
     "@ibm/telemetry-js" "^1.5.0"
 
-"@carbon/layout@^11.5.0", "@carbon/layout@^11.63.0", "@carbon/layout@^11.64.0":
+"@carbon/layout@^11.5.0", "@carbon/layout@^11.64.0":
   version "11.64.0"
   resolved "https://registry.yarnpkg.com/@carbon/layout/-/layout-11.64.0.tgz#c73fdcf3897875ae07230b426310eabd6031b83c"
   integrity sha512-3lRwxm48grxHcBv/EF1IkJfhelX8OWvSf/K3iV86oxgaVSveayjp0s0NCF63fkcClynk5K6EXlUnI9RMfhB3hg==
@@ -68,16 +60,7 @@
     "@ibm/telemetry-js" "^1.5.0"
     color "^4.0.0"
 
-"@carbon/type@^11.7.0":
-  version "11.71.0"
-  resolved "https://registry.yarnpkg.com/@carbon/type/-/type-11.71.0.tgz#1eed077d09e42e7b4095a3c078d9e226e2ef6ab7"
-  integrity sha512-9HXTa7VWbACP9yrx4iK/OiNhW4D09KmFK0y414KNlET27ZsAoJHbyWict4HylTxnDWgUVGbd0JiCp2XDm9nwsg==
-  dependencies:
-    "@carbon/grid" "^11.66.0"
-    "@carbon/layout" "^11.63.0"
-    "@ibm/telemetry-js" "^1.5.0"
-
-"@carbon/type@^11.72.0":
+"@carbon/type@^11.7.0", "@carbon/type@^11.72.0":
   version "11.72.0"
   resolved "https://registry.yarnpkg.com/@carbon/type/-/type-11.72.0.tgz#3594b2d7c0283901222ed1cc500ef0d737645d7f"
   integrity sha512-RCya9nze6w6zWm7AgILZsMfLzdHBrOcV6q+KpbKVyborRTghyY6WCGLDqGaJWGh9HPwk6byDE+vpqq4IL5nQeA==
