@@ -43,9 +43,9 @@
     "@ibm/telemetry-js" "^1.5.0"
 
 "@carbon/motion@^11.3.0":
-  version "11.57.0"
-  resolved "https://registry.yarnpkg.com/@carbon/motion/-/motion-11.57.0.tgz#cccb8c781ae955b34bb228b63e86ba17e70a0da7"
-  integrity sha512-SLZcF3L+7h4BBbmwm/+AuTvVo5r0Jjjpw/lUY5YzStfLP7zM8DOPTCZuYWUji3N2uJVN4EKRTO+KwAl1fCDA0A==
+  version "11.58.0"
+  resolved "https://registry.yarnpkg.com/@carbon/motion/-/motion-11.58.0.tgz#d64e5da295509637e0a50d443211ad94a6698706"
+  integrity sha512-sEojebExrqSS0bsbtHsv0gERl9h/EhrmilP7+eN7z1ZP3VAWN/jL3Obn0k84FuJnTlY0y8NqwNSDOIsXdRuh9Q==
   dependencies:
     "@ibm/telemetry-js" "^1.5.0"
 
