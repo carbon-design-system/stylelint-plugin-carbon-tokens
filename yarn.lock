@@ -21,9 +21,9 @@
     keyv "^5.6.0"
 
 "@carbon/colors@^11.4.0", "@carbon/colors@^11.62.0":
-  version "11.62.0"
-  resolved "https://registry.yarnpkg.com/@carbon/colors/-/colors-11.62.0.tgz#009f5039aabfff6a6de4bb67bfe870562fee8258"
-  integrity sha512-xdOpneCuNgMDcH/38BLHmPpB4hDrMNf5+flYXGCI2KuMx+d4r6ByaKqpteaWnXzwu8CA4PBflUovoD0wTYBsHQ==
+  version "11.63.0"
+  resolved "https://registry.yarnpkg.com/@carbon/colors/-/colors-11.63.0.tgz#b6ad7525e18c721bcfad3baa15c9c3bee22bcc23"
+  integrity sha512-B3dvGRCCNuho6y1W/zWBDniFczdui9jWMpIEIs1/IBUSBjbobPgwIJv4T2knnrT1dDmaqftxVGv+rSdPIySnGQ==
   dependencies:
     "@ibm/telemetry-js" "^1.5.0"
 
