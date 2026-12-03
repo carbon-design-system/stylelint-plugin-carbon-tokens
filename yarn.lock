@@ -36,9 +36,9 @@
     "@ibm/telemetry-js" "^1.5.0"
 
 "@carbon/layout@^11.5.0", "@carbon/layout@^11.63.0":
-  version "11.63.0"
-  resolved "https://registry.yarnpkg.com/@carbon/layout/-/layout-11.63.0.tgz#e6539b8215317468559e378f84d1f97ede98456f"
-  integrity sha512-crAS//pE8xmRZmz4ecx96UUScTfaipVYJNR5qOaku5PoJRjiYvqn8CY5Dmd087bjurO4pt/H33V6dv9qBnqzQg==
+  version "11.64.0"
+  resolved "https://registry.yarnpkg.com/@carbon/layout/-/layout-11.64.0.tgz#c73fdcf3897875ae07230b426310eabd6031b83c"
+  integrity sha512-3lRwxm48grxHcBv/EF1IkJfhelX8OWvSf/K3iV86oxgaVSveayjp0s0NCF63fkcClynk5K6EXlUnI9RMfhB3hg==
   dependencies:
     "@ibm/telemetry-js" "^1.5.0"
 
