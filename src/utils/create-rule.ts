@@ -6,8 +6,12 @@
  */
 
 import stylelint from 'stylelint';
+import valueParser from 'postcss-value-parser';
 import {
   shouldValidateProperty,
+  cleanScssValue,
+  extractCssVarName,
+  isCssCustomProperty,
   validateValue,
   parseValue,
   isCalcExpression,
@@ -27,16 +31,14 @@ import {
   findDeprecatedLayoutTokens,
   replaceDeprecatedLayoutTokens,
 } from './validators.js';
-import { loadLayoutTokens } from './carbon-tokens.js';
+import { loadLayoutTokens, loadMotionTokens } from './carbon-tokens.js';
 import {
-  parseTransition,
-  parseAnimation,
+  isTimeDuration,
+  isTimingFunction,
   parseFont,
   parseBorder,
   parseOutline,
   splitByComma,
-  reconstructTransition,
-  reconstructAnimation,
   reconstructFont,
   reconstructBorder,
   reconstructOutline,
@@ -56,6 +58,46 @@ function isShorthandProperty(prop: string): boolean {
   );
 }
 
+// Only the first time is a duration. Do not promote a delay to duration
+// after a fix, or when an earlier variable could already supply the time.
+function findDuration(
+  entry: valueParser.Node[],
+  carbonPrefix = 'cds'
+): valueParser.Node | undefined {
+  const { duration, easing } = loadMotionTokens();
+  for (const node of entry) {
+    if (node.type === 'space' || node.type === 'comment') continue;
+    const part = valueParser.stringify(node);
+    if (isTimeDuration(part)) return part === '0s' ? undefined : node;
+    if (isTimingFunction(part)) continue;
+
+    const customProperty = isCssCustomProperty(part);
+    const name = customProperty
+      ? extractCssVarName(part)?.replace(`--${carbonPrefix}-`, '--cds-')
+      : cleanScssValue(part);
+    if (name?.startsWith('$') || customProperty) {
+      if (easing.some((token) => token.name === name)) continue;
+      if (duration.some((token) => token.name === name)) return;
+      // An unknown variable could be the property or the duration. Only
+      // two explicit times make the duration unambiguous in that case.
+      const times = entry.filter(
+        (item) => item.type === 'word' && isTimeDuration(item.value)
+      );
+      return times.length === 2 && times[0].value !== '0s'
+        ? times[0]
+        : undefined;
+    }
+    const dimension = valueParser.unit(part);
+    if (
+      node.type === 'function' ||
+      (dimension && /^m?s$/i.test(dimension.unit))
+    ) {
+      return;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Validate shorthand property values based on the rule
  */
@@ -71,6 +113,7 @@ function validateShorthandProperty(
   component?: string;
   suggestedFix?: string;
   originalValue?: string;
+  applyFix?: () => string;
 }> {
   const results: Array<{
     isValid: boolean;
@@ -78,153 +121,69 @@ function validateShorthandProperty(
     component?: string;
     suggestedFix?: string;
     originalValue?: string;
+    applyFix?: () => string;
   }> = [];
 
-  // Handle multiple comma-separated values (e.g., multiple transitions)
+  if (prop === 'transition' || prop === 'animation') {
+    const duration = ruleName === 'carbon/motion-duration-use';
+    if (!duration && ruleName !== 'carbon/motion-easing-use') return results;
+
+    // Keep references to the original nodes so fixing one entry cannot change
+    // an identical value in another entry, a delay, or a function argument.
+    const parsed = valueParser(value);
+    // A Sass expression split across nodes is not a standalone time or easing.
+    if (parsed.nodes.some((node) => /#\{[^}]*$/.test(node.value))) {
+      return results;
+    }
+    const entries: valueParser.Node[][] = [[]];
+    for (const node of parsed.nodes) {
+      if (node.type === 'div' && node.value === ',') entries.push([]);
+      else entries[entries.length - 1].push(node);
+    }
+
+    for (const entry of entries) {
+      const target = duration
+        ? findDuration(entry, options.carbonPrefix)
+        : entry
+            .filter((node) => isTimingFunction(valueParser.stringify(node)))
+            .at(-1);
+      if (!target) continue;
+
+      const part = valueParser.stringify(target);
+      const validation = isCarbonMotionFunction(part)
+        ? validateCarbonMotionFunction(part)
+        : validateValue(part, tokens, options);
+      if (validation.isValid) continue;
+
+      const component = duration ? 'duration' : 'timing-function';
+      const replacement = validation.suggestedFix;
+      results.push({
+        isValid: false,
+        message: `${prop} ${component} ${validation.message || 'is invalid'}`,
+        component,
+        originalValue: valueParser.stringify(entry).trim(),
+        suggestedFix: replacement
+          ? valueParser
+              .stringify(entry, (node) =>
+                node === target ? replacement : undefined
+              )
+              .trim()
+          : undefined,
+        applyFix: replacement
+          ? () => {
+              target.type = 'word';
+              target.value = replacement;
+              return parsed.toString();
+            }
+          : undefined,
+      });
+    }
+    return results;
+  }
+
   const values = splitByComma(value);
-
   for (const singleValue of values) {
-    if (prop === 'transition') {
-      const parsed = parseTransition(singleValue);
-
-      // Validate duration for motion-duration-use rule
-      if (
-        ruleName === 'carbon/motion-duration-use' &&
-        parsed.duration &&
-        parsed.duration !== '0' &&
-        parsed.duration !== '0s'
-      ) {
-        const validation = validateValue(parsed.duration, tokens, {
-          acceptUndefinedVariables: options.acceptUndefinedVariables,
-          acceptCarbonCustomProp: options.acceptCarbonCustomProp,
-          acceptValues: options.acceptValues,
-          carbonPrefix: options.carbonPrefix,
-        });
-        if (!validation.isValid) {
-          // Generate suggested fix if available
-          let suggestedFix: string | undefined;
-          if (validation.suggestedFix) {
-            const fixedParsed = {
-              ...parsed,
-              duration: validation.suggestedFix,
-            };
-            suggestedFix = reconstructTransition(fixedParsed);
-          }
-
-          results.push({
-            isValid: false,
-            message: `transition duration ${validation.message || 'is invalid'}`,
-            component: 'duration',
-            suggestedFix,
-            originalValue: singleValue,
-          });
-        }
-      }
-
-      // Validate timing function for motion-easing-use rule
-      if (ruleName === 'carbon/motion-easing-use' && parsed.timingFunction) {
-        let validation;
-        if (isCarbonMotionFunction(parsed.timingFunction)) {
-          validation = validateCarbonMotionFunction(parsed.timingFunction);
-        } else {
-          validation = validateValue(parsed.timingFunction, tokens, {
-            acceptUndefinedVariables: options.acceptUndefinedVariables,
-            acceptCarbonCustomProp: options.acceptCarbonCustomProp,
-            acceptValues: options.acceptValues,
-            carbonPrefix: options.carbonPrefix,
-          });
-        }
-        if (!validation.isValid) {
-          // Generate suggested fix if available
-          let suggestedFix: string | undefined;
-          if (validation.suggestedFix) {
-            const fixedParsed = {
-              ...parsed,
-              timingFunction: validation.suggestedFix,
-            };
-            suggestedFix = reconstructTransition(fixedParsed);
-          }
-
-          results.push({
-            isValid: false,
-            message: `transition timing-function ${validation.message || 'is invalid'}`,
-            component: 'timing-function',
-            suggestedFix,
-            originalValue: singleValue,
-          });
-        }
-      }
-    } else if (prop === 'animation') {
-      const parsed = parseAnimation(singleValue);
-
-      // Validate duration for motion-duration-use rule
-      if (
-        ruleName === 'carbon/motion-duration-use' &&
-        parsed.duration &&
-        parsed.duration !== '0' &&
-        parsed.duration !== '0s'
-      ) {
-        const validation = validateValue(parsed.duration, tokens, {
-          acceptUndefinedVariables: options.acceptUndefinedVariables,
-          acceptCarbonCustomProp: options.acceptCarbonCustomProp,
-          acceptValues: options.acceptValues,
-          carbonPrefix: options.carbonPrefix,
-        });
-        if (!validation.isValid) {
-          // Generate suggested fix if available
-          let suggestedFix: string | undefined;
-          if (validation.suggestedFix) {
-            const fixedParsed = {
-              ...parsed,
-              duration: validation.suggestedFix,
-            };
-            suggestedFix = reconstructAnimation(fixedParsed);
-          }
-
-          results.push({
-            isValid: false,
-            message: `animation duration ${validation.message || 'is invalid'}`,
-            component: 'duration',
-            suggestedFix,
-            originalValue: singleValue,
-          });
-        }
-      }
-
-      // Validate timing function for motion-easing-use rule
-      if (ruleName === 'carbon/motion-easing-use' && parsed.timingFunction) {
-        let validation;
-        if (isCarbonMotionFunction(parsed.timingFunction)) {
-          validation = validateCarbonMotionFunction(parsed.timingFunction);
-        } else {
-          validation = validateValue(parsed.timingFunction, tokens, {
-            acceptUndefinedVariables: options.acceptUndefinedVariables,
-            acceptCarbonCustomProp: options.acceptCarbonCustomProp,
-            acceptValues: options.acceptValues,
-            carbonPrefix: options.carbonPrefix,
-          });
-        }
-        if (!validation.isValid) {
-          // Generate suggested fix if available
-          let suggestedFix: string | undefined;
-          if (validation.suggestedFix) {
-            const fixedParsed = {
-              ...parsed,
-              timingFunction: validation.suggestedFix,
-            };
-            suggestedFix = reconstructAnimation(fixedParsed);
-          }
-
-          results.push({
-            isValid: false,
-            message: `animation timing-function ${validation.message || 'is invalid'}`,
-            component: 'timing-function',
-            suggestedFix,
-            originalValue: singleValue,
-          });
-        }
-      }
-    } else if (prop === 'font') {
+    if (prop === 'font') {
       const parsed = parseFont(singleValue);
 
       // Validate font properties for type-use rule
@@ -660,9 +619,14 @@ export function createCarbonRule<T extends BaseRuleOptions = BaseRuleOptions>(
 
         // Handle shorthand properties
         if (isShorthandProperty(prop)) {
+          // PostCSS removes comments from decl.value. Only use raw text if
+          // it still belongs to the current value after previous fixes.
+          const raw = decl.raws.value;
+          const motion = prop === 'transition' || prop === 'animation';
+          const source = motion && raw?.value === decl.value ? raw : undefined;
           const validations = validateShorthandProperty(
             prop,
-            decl.value,
+            source?.raw ?? decl.value,
             ruleName,
             tokens,
             options
@@ -688,8 +652,15 @@ export function createCarbonRule<T extends BaseRuleOptions = BaseRuleOptions>(
                 result,
                 ruleName,
                 fix:
-                  validation.suggestedFix && validation.originalValue
+                  validation.suggestedFix &&
+                  validation.originalValue &&
+                  // SCSS line comments have a different raw representation.
+                  !(source && 'scss' in source)
                     ? () => {
+                        if (validation.applyFix) {
+                          decl.value = validation.applyFix();
+                          return;
+                        }
                         // Replace the specific shorthand value with the fixed version
                         const newValue = decl.value.replace(
                           validation.originalValue!,
