@@ -10,7 +10,7 @@ import { parseValue } from './validators.js';
 /**
  * Check if a value is a timing function (keyword or function)
  */
-function isTimingFunction(value: string): boolean {
+export function isTimingFunction(value: string): boolean {
   const keywords = [
     'linear',
     'ease',
@@ -31,7 +31,7 @@ function isTimingFunction(value: string): boolean {
 /**
  * Check if a value is a time duration (ends with s or ms)
  */
-function isTimeDuration(value: string): boolean {
+export function isTimeDuration(value: string): boolean {
   return /^\d+\.?\d*(m?s)$/.test(value);
 }
 

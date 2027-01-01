@@ -92,4 +92,57 @@ describe('motion-duration-use rule', () => {
 
     assert.strictEqual(result.errored, true);
   });
+
+  const duration = 'carbon/motion-duration-use';
+  const easing = 'carbon/motion-easing-use';
+  for (const [first, second] of [
+    [duration, easing],
+    [easing, duration],
+  ]) {
+    const fix = (code: string) =>
+      stylelint.lint({
+        code,
+        fix: true,
+        customSyntax: 'postcss-scss',
+        config: {
+          plugins: [configPath],
+          rules: { [first]: true, [second]: true },
+        },
+      });
+
+    it(`fixes both transition tokens with ${first} first`, async () => {
+      const result = await fix(
+        '.a {\n  transition: opacity 110ms cubic-bezier(0.2, 0, 0.38, 0.9);\n}\n'
+      );
+      assert.strictEqual(
+        result.code,
+        '.a {\n  transition: opacity $duration-fast-02 $easing-standard-productive;\n}\n'
+      );
+      assert.deepStrictEqual(result.results[0].warnings, []);
+    });
+
+    it(`preserves surrounding values on repeated fixes with ${first} first`, async () => {
+      const result = await fix(`.a {
+  transition: all 0s ease 110ms, 110ms,
+    opacity  110ms /* keep */ cubic-bezier(0.2, 0, 0.38, 0.9) 70ms allow-discrete,
+    transform motion.$duration-fast-02 cubic-bezier(0, 0, 0.38, 0.9) 150ms,
+    var(--time, 110ms) cubic-bezier(0, 0, 0.38, 0.9) 70ms;
+  animation: slide 110ms cubic-bezier(0.2, 0, 0.38, 0.9) 70ms infinite;
+}`);
+      assert.strictEqual(
+        result.code,
+        `.a {
+  transition: all 0s ease 110ms, $duration-fast-02,
+    opacity  $duration-fast-02 /* keep */ $easing-standard-productive 70ms allow-discrete,
+    transform motion.$duration-fast-02 $easing-entrance-productive 150ms,
+    var(--time, 110ms) $easing-entrance-productive 70ms;
+  animation: slide $duration-fast-02 $easing-standard-productive 70ms infinite;
+}`
+      );
+      assert.deepStrictEqual(result.results[0].warnings, []);
+      const rerun = await fix(result.code);
+      assert.strictEqual(rerun.code, result.code);
+      assert.deepStrictEqual(rerun.results[0].warnings, []);
+    });
+  }
 });
